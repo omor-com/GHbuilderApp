@@ -1,0 +1,6 @@
+{
+  "name": "GHbuilder",
+  "description": "Official GHbuilder mobile app with smart splash cooldown, strict domain routing, and four Play Store-style offline arcade games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

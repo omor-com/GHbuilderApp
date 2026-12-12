@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">GHbuilder</string>
+    <string name="brand_tagline">Build Smarter. Faster.</string>
+    <string name="splash_connecting">Loading GHbuilder…</string>
+    <string name="splash_preparing_offline">Offline mode • Opening Arcade…</string>
+    <string name="offline_arcade_title">Offline Arcade</string>
+    <string name="offline_arcade_subtitle">You are offline. Pick a game to play while waiting for your connection.</string>
+    <string name="online_banner_title">Connection Restored</string>
+    <string name="online_banner_subtitle">GHbuilder is ready whenever you finish.</string>
+    <string name="action_open_app">Open App</string>
+    <string name="action_stay_here">Stay Here</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_back_to_arcade">Arcade</string>
+    <string name="action_reload">Reload</string>
+    <string name="action_share">Share</string>
+    <string name="action_open_in_browser">Open in Browser</string>
+    <string name="notification_channel_id">connectivity_channel</string>
+    <string name="notification_channel_name">Connection Status</string>
+    <string name="notification_online_title">Internet Restored</string>
+    <string name="notification_online_body">GHbuilder is back online. Tap to switch anytime after your game.</string>
+    <string name="exit_prompt">Press back again to exit GHbuilder</string>
+    <string name="external_link_notice">Opening external link in default browser</string>
+    <string name="sound_on">Sound On</string>
+    <string name="sound_off">Sound Muted</string>
+</resources>
