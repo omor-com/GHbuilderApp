@@ -69,15 +69,14 @@ fun GameHostScreen(
     ) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
-                        .padding(horizontal = 8.dp),
+                        .height(48.dp)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -93,10 +92,10 @@ fun GameHostScreen(
                                 contentDescription = "Back to Offline Arcade"
                             )
                         }
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(2.dp))
                         Text(
                             text = game.title,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -116,21 +115,15 @@ fun GameHostScreen(
                             contentDescription = stringResource(
                                 if (isSoundMuted) R.string.sound_off else R.string.sound_on
                             ),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
             }
         }
 
-        // Non-intrusive banner if internet returns while user is mid-game
-        OnlineRestoredBanner(
-            visible = showOnlineBanner,
-            onOpenApp = onSwitchToWebPortal,
-            onDismiss = onDismissOnlineBanner
-        )
-
+        // Full-screen game container with floating non-intrusive online notification overlay
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (game) {
                 ArcadeGame.DINO_DASH -> DinoDashGame(
@@ -154,6 +147,14 @@ fun GameHostScreen(
                     onScoreCommitted = onScoreCommitted
                 )
             }
+
+            // Floating overlay so the game canvas never resizes or interrupts gameplay
+            OnlineRestoredBanner(
+                visible = showOnlineBanner,
+                onOpenApp = onSwitchToWebPortal,
+                onDismiss = onDismissOnlineBanner,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
         }
     }
 }

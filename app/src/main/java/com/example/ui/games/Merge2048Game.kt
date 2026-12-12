@@ -7,15 +7,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
@@ -116,24 +117,24 @@ fun Merge2048Game(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 460.dp),
+                .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.onSurface
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -150,11 +151,11 @@ fun Merge2048Game(
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -181,9 +182,9 @@ fun Merge2048Game(
                         isGameOver = false
                     },
                     enabled = previousBoard != null,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
-                        .height(48.dp)
+                        .height(54.dp)
                         .testTag("2048_undo_button")
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo")
@@ -191,13 +192,13 @@ fun Merge2048Game(
 
                 Button(
                     onClick = { resetGame() },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.onSurface,
                         contentColor = MaterialTheme.colorScheme.surface
                     ),
                     modifier = Modifier
-                        .height(48.dp)
+                        .height(54.dp)
                         .testTag("2048_reset_button")
                 ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = "New Game")
@@ -205,122 +206,128 @@ fun Merge2048Game(
             }
         }
 
-        // Crisp Monochrome 4x4 Grid Board
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        // Full-Screen Swipeable Area housing maximum square 4x4 Grid
+        BoxWithConstraints(
             modifier = Modifier
-                .weight(1f, fill = false)
-                .widthIn(max = 420.dp)
-                .aspectRatio(1f)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFFE5E7EB))
-                    .padding(10.dp)
-                    .pointerInput(Unit) {
-                        var totalDx = 0f
-                        var totalDy = 0f
-                        var swiped = false
-                        detectDragGestures(
-                            onDragStart = {
-                                totalDx = 0f
-                                totalDy = 0f
-                                swiped = false
-                            },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                if (swiped) return@detectDragGestures
-                                totalDx += dragAmount.x
-                                totalDy += dragAmount.y
-                                val threshold = 34f
-                                if (abs(totalDx) > threshold || abs(totalDy) > threshold) {
-                                    swiped = true
-                                    if (abs(totalDx) > abs(totalDy)) {
-                                        applyMove(if (totalDx > 0) MoveDir.RIGHT else MoveDir.LEFT)
-                                    } else {
-                                        applyMove(if (totalDy > 0) MoveDir.DOWN else MoveDir.UP)
-                                    }
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    var totalDx = 0f
+                    var totalDy = 0f
+                    var swiped = false
+                    detectDragGestures(
+                        onDragStart = {
+                            totalDx = 0f
+                            totalDy = 0f
+                            swiped = false
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            if (swiped) return@detectDragGestures
+                            totalDx += dragAmount.x
+                            totalDy += dragAmount.y
+                            val threshold = 22f
+                            if (abs(totalDx) > threshold || abs(totalDy) > threshold) {
+                                swiped = true
+                                if (abs(totalDx) > abs(totalDy)) {
+                                    applyMove(if (totalDx > 0) MoveDir.RIGHT else MoveDir.LEFT)
+                                } else {
+                                    applyMove(if (totalDy > 0) MoveDir.DOWN else MoveDir.UP)
                                 }
                             }
-                        )
-                    }
+                        }
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            val boardSide = minOf(maxWidth, maxHeight)
+
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.size(boardSide)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFFE5E7EB))
+                        .padding(10.dp)
                 ) {
-                    for (row in 0 until 4) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            for (col in 0 until 4) {
-                                val value = board[row * 4 + col]
-                                MonochromeTileCell(
-                                    value = value,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxSize()
-                                )
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        for (row in 0 until 4) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                for (col in 0 until 4) {
+                                    val value = board[row * 4 + col]
+                                    MonochromeTileCell(
+                                        value = value,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxSize()
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                if (isGameOver || (hasWon2048 && !continueAfterWin)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color.Black.copy(alpha = 0.50f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.padding(20.dp)
+                    if (isGameOver || (hasWon2048 && !continueAfterWin)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.Black.copy(alpha = 0.50f)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                modifier = Modifier.padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.padding(20.dp)
                             ) {
-                                Text(
-                                    text = if (hasWon2048 && !continueAfterWin) "2048 Achieved!" else "No Moves Left",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "Score $score  •  Best $localBest",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    if (hasWon2048 && !continueAfterWin) {
-                                        OutlinedButton(
-                                            onClick = { continueAfterWin = true },
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.height(48.dp)
-                                        ) {
-                                            Text("Keep Playing")
+                                Column(
+                                    modifier = Modifier.padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = if (hasWon2048 && !continueAfterWin) "2048 Achieved!" else "No Moves Left",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "Score $score  •  Best $localBest",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (hasWon2048 && !continueAfterWin) {
+                                            OutlinedButton(
+                                                onClick = { continueAfterWin = true },
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier.height(50.dp)
+                                            ) {
+                                                Text("Keep Playing")
+                                            }
                                         }
-                                    }
-                                    Button(
-                                        onClick = { resetGame() },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.onSurface,
-                                            contentColor = MaterialTheme.colorScheme.surface
-                                        ),
-                                        modifier = Modifier.height(48.dp)
-                                    ) {
-                                        Text("New Game")
+                                        Button(
+                                            onClick = { resetGame() },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.onSurface,
+                                                contentColor = MaterialTheme.colorScheme.surface
+                                            ),
+                                            modifier = Modifier.height(50.dp)
+                                        ) {
+                                            Text("New Game")
+                                        }
                                     }
                                 }
                             }
@@ -329,12 +336,6 @@ fun Merge2048Game(
                 }
             }
         }
-
-        Text(
-            text = "Swipe in any direction to slide and combine numbers.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -369,15 +370,15 @@ private fun MonochromeTileCell(
         else -> Color.White
     }
     val fontSize = when {
-        value >= 1024 -> 19.sp
-        value >= 128 -> 23.sp
-        else -> 27.sp
+        value >= 1024 -> 22.sp
+        value >= 128 -> 26.sp
+        else -> 30.sp
     }
 
     Box(
         modifier = modifier
             .scale(popScale)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(bgColor),
         contentAlignment = Alignment.Center
     ) {

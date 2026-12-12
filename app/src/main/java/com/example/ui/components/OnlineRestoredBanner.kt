@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,20 +58,20 @@ fun OnlineRestoredBanner(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 6.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.widthIn(max = 580.dp)
+                shadowElevation = 8.dp,
+                border = BorderStroke(1.5.dp, EmeraldOnline.copy(alpha = 0.6f)),
+                modifier = Modifier.widthIn(max = 600.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                        .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -80,15 +81,15 @@ fun OnlineRestoredBanner(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = EmeraldOnline.copy(alpha = 0.14f),
-                            modifier = Modifier.size(36.dp)
+                            color = EmeraldOnline.copy(alpha = 0.16f),
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.Wifi,
                                     contentDescription = null,
                                     tint = EmeraldOnline,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -96,7 +97,7 @@ fun OnlineRestoredBanner(
                         Column {
                             Text(
                                 text = stringResource(R.string.online_banner_title),
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -113,19 +114,19 @@ fun OnlineRestoredBanner(
                     Button(
                         onClick = onOpenApp,
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.onSurface,
                             contentColor = MaterialTheme.colorScheme.surface
                         ),
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
+                            .height(48.dp)
                             .testTag("banner_open_app_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Public,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
@@ -142,7 +143,7 @@ fun OnlineRestoredBanner(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Dismiss",
+                            contentDescription = "Dismiss notification",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

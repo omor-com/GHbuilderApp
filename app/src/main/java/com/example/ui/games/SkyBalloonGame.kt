@@ -96,11 +96,10 @@ fun SkyBalloonGame(
     var localBest by remember(bestScore) { mutableIntStateOf(bestScore) }
     var hasShield by remember { mutableStateOf(false) }
 
-    // Smooth interpolated X steering
     var targetBalloonX by remember { mutableFloatStateOf(0.5f) }
     var balloonX by remember { mutableFloatStateOf(0.5f) }
     var balloonTilt by remember { mutableFloatStateOf(0f) }
-    val balloonY = 0.77f
+    val balloonY = 0.78f
 
     var altitudeAcc by remember { mutableFloatStateOf(0f) }
     var spawnCooldown by remember { mutableFloatStateOf(0.45f) }
@@ -119,7 +118,7 @@ fun SkyBalloonGame(
         altitudeAcc = 0f
         score = 0
         hasShield = false
-        spawnCooldown = 0.45f
+        spawnCooldown = 0.40f
         isGameOver = false
         isPlaying = true
     }
@@ -139,12 +138,11 @@ fun SkyBalloonGame(
                 animTime += dt
                 val difficulty = 1f + (score / 600f).coerceAtMost(1.45f)
 
-                // Smooth buttery glide interpolation
                 val dx = targetBalloonX - balloonX
-                balloonX = (balloonX + dx * (14f * dt).coerceAtMost(1f)).coerceIn(0.08f, 0.92f)
-                balloonTilt = (dx * 42f).coerceIn(-12f, 12f)
+                balloonX = (balloonX + dx * (20f * dt).coerceAtMost(1f)).coerceIn(0.08f, 0.92f)
+                balloonTilt = (dx * 48f).coerceIn(-14f, 14f)
 
-                skyScroll = (skyScroll + dt * 0.22f * difficulty) % 0.25f
+                skyScroll = (skyScroll + dt * 0.24f * difficulty) % 0.25f
 
                 altitudeAcc += dt * 14f
                 if (altitudeAcc >= 1f) {
@@ -154,7 +152,6 @@ fun SkyBalloonGame(
                     if (score > localBest) localBest = score
                 }
 
-                // Update burst ripples
                 val bIter = bursts.listIterator()
                 while (bIter.hasNext()) {
                     val b = bIter.next()
@@ -172,10 +169,10 @@ fun SkyBalloonGame(
                         else -> BalloonObjectType.MINE
                     }
                     val radius = when (type) {
-                        BalloonObjectType.STAR -> 0.038f
-                        BalloonObjectType.SHIELD -> 0.044f
-                        BalloonObjectType.STORM_CLOUD -> 0.064f
-                        BalloonObjectType.MINE -> 0.048f
+                        BalloonObjectType.STAR -> 0.042f
+                        BalloonObjectType.SHIELD -> 0.048f
+                        BalloonObjectType.STORM_CLOUD -> 0.068f
+                        BalloonObjectType.MINE -> 0.052f
                     }
                     objects.add(
                         SkyObject(
@@ -187,7 +184,7 @@ fun SkyBalloonGame(
                             type = type
                         )
                     )
-                    spawnCooldown = (0.54f / difficulty).coerceAtLeast(0.24f)
+                    spawnCooldown = (0.52f / difficulty).coerceAtLeast(0.24f)
                 }
 
                 val iter = objects.listIterator()
@@ -205,7 +202,7 @@ fun SkyBalloonGame(
                     iter.set(updated)
 
                     val dist = hypot(balloonX - nx, (balloonY - ny) * 1.32f)
-                    val hitThreshold = 0.056f + updated.radiusFraction * 0.85f
+                    val hitThreshold = 0.058f + updated.radiusFraction * 0.85f
                     if (dist < hitThreshold) {
                         when (updated.type) {
                             BalloonObjectType.STAR -> {
@@ -249,12 +246,13 @@ fun SkyBalloonGame(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Minimal Monochrome HUD
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -266,7 +264,7 @@ fun SkyBalloonGame(
                     text = "BEST $localBest",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
 
@@ -277,7 +275,7 @@ fun SkyBalloonGame(
                     color = MaterialTheme.colorScheme.surface
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -304,15 +302,15 @@ fun SkyBalloonGame(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.surface,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                 )
             }
         }
 
-        // Play Store Crisp Monochrome Canvas
+        // Full-Screen Sky Canvas
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -320,7 +318,7 @@ fun SkyBalloonGame(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .pointerInput(isPlaying) {
                         detectHorizontalDragGestures { change, dragAmount ->
                             change.consume()
@@ -348,7 +346,6 @@ fun SkyBalloonGame(
                         .fillMaxSize()
                         .background(skyWhite)
                 ) {
-                    // Subtle scrolling altitude guide lines
                     val dashEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 14f))
                     for (i in 0..4) {
                         val lineY = ((i * 0.25f) + skyScroll) * size.height
@@ -363,7 +360,6 @@ fun SkyBalloonGame(
                         }
                     }
 
-                    // Expanding collection bursts
                     bursts.forEach { b ->
                         val alpha = (1f - b.age / 0.4f).coerceIn(0f, 1f)
                         val r = (0.03f + b.age * 0.16f) * size.width
@@ -375,7 +371,6 @@ fun SkyBalloonGame(
                         )
                     }
 
-                    // Objects
                     objects.forEach { item ->
                         val cx = item.xFraction * size.width
                         val cy = item.yFraction * size.height
@@ -383,7 +378,6 @@ fun SkyBalloonGame(
 
                         when (item.type) {
                             BalloonObjectType.STAR -> {
-                                // Crisp white-filled black-bordered diamond coin
                                 val diamond = Path().apply {
                                     moveTo(cx, cy - r)
                                     lineTo(cx + r, cy)
@@ -392,24 +386,11 @@ fun SkyBalloonGame(
                                     close()
                                 }
                                 drawPath(diamond, color = inkBlack)
-                                drawCircle(
-                                    color = skyWhite,
-                                    radius = r * 0.26f,
-                                    center = Offset(cx, cy)
-                                )
+                                drawCircle(skyWhite, r * 0.26f, Offset(cx, cy))
                             }
                             BalloonObjectType.SHIELD -> {
-                                drawCircle(
-                                    color = BrandCobalt.copy(alpha = 0.14f),
-                                    radius = r,
-                                    center = Offset(cx, cy)
-                                )
-                                drawCircle(
-                                    color = BrandCobalt,
-                                    radius = r,
-                                    center = Offset(cx, cy),
-                                    style = Stroke(width = 2.5.dp.toPx())
-                                )
+                                drawCircle(BrandCobalt.copy(alpha = 0.14f), r, Offset(cx, cy))
+                                drawCircle(BrandCobalt, r, Offset(cx, cy), style = Stroke(width = 2.5.dp.toPx()))
                             }
                             BalloonObjectType.STORM_CLOUD -> {
                                 drawCircle(midGray, r * 0.65f, Offset(cx - r * 0.42f, cy + r * 0.08f))
@@ -441,18 +422,13 @@ fun SkyBalloonGame(
                         }
                     }
 
-                    // Hot Air Balloon (crisp monochrome Play Store style)
                     val bx = balloonX * size.width
                     val by = balloonY * size.height
-                    val br = size.width * 0.072f
+                    val br = size.width * 0.082f
                     val tiltPx = balloonTilt * 0.8f
 
                     if (hasShield) {
-                        drawCircle(
-                            color = BrandCobalt.copy(alpha = 0.10f),
-                            radius = br * 1.65f,
-                            center = Offset(bx, by + br * 0.15f)
-                        )
+                        drawCircle(BrandCobalt.copy(alpha = 0.10f), br * 1.65f, Offset(bx, by + br * 0.15f))
                         drawCircle(
                             color = BrandCobalt,
                             radius = br * 1.65f,
@@ -461,7 +437,6 @@ fun SkyBalloonGame(
                         )
                     }
 
-                    // Cables
                     drawLine(
                         color = inkBlack,
                         start = Offset(bx - br * 0.45f, by + br * 0.72f),
@@ -475,15 +450,9 @@ fun SkyBalloonGame(
                         strokeWidth = 1.6.dp.toPx()
                     )
 
-                    // Burner spark
                     val flameR = br * (0.16f + 0.05f * abs(sin(animTime * 12f)))
-                    drawCircle(
-                        color = inkBlack,
-                        radius = flameR,
-                        center = Offset(bx, by + br * 1.08f)
-                    )
+                    drawCircle(inkBlack, flameR, Offset(bx, by + br * 1.08f))
 
-                    // Basket
                     drawRoundRect(
                         color = inkBlack,
                         topLeft = Offset(bx - br * 0.28f - tiltPx * 0.2f, by + br * 1.30f),
@@ -491,7 +460,6 @@ fun SkyBalloonGame(
                         cornerRadius = CornerRadius(6f, 6f)
                     )
 
-                    // Monochrome Striped Envelope
                     drawCircle(inkBlack, br, Offset(bx, by))
                     drawOval(
                         color = skyWhite,
@@ -503,12 +471,7 @@ fun SkyBalloonGame(
                         topLeft = Offset(bx - br * 0.24f, by - br * 0.98f),
                         size = Size(br * 0.48f, br * 1.96f)
                     )
-                    drawCircle(
-                        color = inkBlack,
-                        radius = br,
-                        center = Offset(bx, by),
-                        style = Stroke(width = 2.dp.toPx())
-                    )
+                    drawCircle(inkBlack, br, Offset(bx, by), style = Stroke(width = 2.dp.toPx()))
                 }
 
                 if (!isPlaying) {
@@ -538,12 +501,12 @@ fun SkyBalloonGame(
                                     text = if (isGameOver) {
                                         "Score $score  •  Best $localBest"
                                     } else {
-                                        "Slide or tap anywhere to glide. Collect diamond stars and shield bubbles."
+                                        "Drag or tap anywhere in the sky to glide."
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Spacer(modifier = Modifier.height(16.dp))
+                                Spacer(modifier = Modifier.height(18.dp))
                                 Button(
                                     onClick = { startFlight() },
                                     shape = RoundedCornerShape(14.dp),
@@ -552,7 +515,7 @@ fun SkyBalloonGame(
                                         contentColor = MaterialTheme.colorScheme.surface
                                     ),
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .height(54.dp)
                                         .testTag("balloon_play_button")
                                 ) {
                                     Icon(
@@ -560,7 +523,10 @@ fun SkyBalloonGame(
                                         contentDescription = null
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (isGameOver) "Fly Again" else "Launch")
+                                    Text(
+                                        text = if (isGameOver) "Fly Again" else "Launch",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
                                 }
                             }
                         }
@@ -568,12 +534,5 @@ fun SkyBalloonGame(
                 }
             }
         }
-
-        Text(
-            text = "Drag or tap across the sky to steer effortlessly.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
     }
 }

@@ -6,7 +6,6 @@ import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Environment
 import android.os.Message
@@ -53,7 +52,6 @@ import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -61,7 +59,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -91,10 +89,9 @@ fun WebPortalScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val surfaceArgb = MaterialTheme.colorScheme.background.toArgb()
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    var pageProgress by remember { mutableIntStateOf(0) }
-    var isLoading by remember { mutableStateOf(true) }
     var currentUrl by remember { mutableStateOf(MainViewModel.MAIN_WEBSITE_URL) }
     var hasMainFrameError by remember { mutableStateOf(false) }
     var lastBackPressMs by remember { mutableLongStateOf(0L) }
@@ -140,7 +137,6 @@ fun WebPortalScreen(
         }
     }
 
-    // Properly pause/resume WebView with lifecycle for smooth performance & battery life
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -162,7 +158,7 @@ fun WebPortalScreen(
         }
     }
 
-    // Pure full-bleed WebView with zero top chrome/buttons while online
+    // 100% pure full-bleed WebView: zero top bars, zero progress lines, zero recomposition flicker
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -180,6 +176,8 @@ fun WebPortalScreen(
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
 
+                    setBackgroundColor(surfaceArgb)
+                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     isVerticalScrollBarEnabled = true
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
@@ -229,21 +227,20 @@ fun WebPortalScreen(
                             return routeUriWithDomainLock(ctx, uri)
                         }
 
-                        override fun onPageStarted(
+                        override fun doUpdateVisitedHistory(
                             view: WebView?,
                             url: String?,
-                            favicon: Bitmap?
+                            isReload: Boolean
                         ) {
-                            isLoading = true
-                            hasMainFrameError = false
                             if (!url.isNullOrBlank()) {
                                 currentUrl = url
+                            }
+                            if (hasMainFrameError) {
+                                hasMainFrameError = false
                             }
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
-                            isLoading = false
-                            pageProgress = 100
                             if (!url.isNullOrBlank()) {
                                 currentUrl = url
                             }
@@ -255,19 +252,21 @@ fun WebPortalScreen(
                             request: WebResourceRequest?,
                             error: WebResourceError?
                         ) {
-                            if (request?.isForMainFrame == true) {
-                                isLoading = false
+                            if (request?.isForMainFrame != true) return
+                            val code = error?.errorCode ?: return
+                            // Ignore transient aborted/cancelled navigations during fast link clicks
+                            val isRealConnectionError = code == ERROR_HOST_LOOKUP ||
+                                code == ERROR_CONNECT ||
+                                code == ERROR_TIMEOUT ||
+                                code == ERROR_IO ||
+                                code == ERROR_PROXY_AUTHENTICATION
+                            if (isRealConnectionError) {
                                 hasMainFrameError = true
                             }
                         }
                     }
 
                     webChromeClient = object : WebChromeClient() {
-                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                            pageProgress = newProgress
-                            isLoading = newProgress < 100
-                        }
-
                         override fun onShowFileChooser(
                             webView: WebView?,
                             filePathCallback: ValueCallback<Array<Uri>>?,
@@ -296,6 +295,18 @@ fun WebPortalScreen(
                             isUserGesture: Boolean,
                             resultMsg: Message?
                         ): Boolean {
+                            // Inspect hit test first to avoid spawning blank temp WebViews when possible
+                            val hitExtra = view?.hitTestResult?.extra
+                            if (!hitExtra.isNullOrBlank()) {
+                                val targetUri = Uri.parse(hitExtra)
+                                if (isAllowedDomain(targetUri)) {
+                                    view.loadUrl(hitExtra)
+                                } else {
+                                    openExternalBrowser(ctx, targetUri)
+                                }
+                                return false
+                            }
+
                             val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
                             val tempWebView = WebView(ctx).apply {
                                 webViewClient = object : WebViewClient() {
@@ -341,20 +352,7 @@ fun WebPortalScreen(
             }
         )
 
-        // Subtle 2dp progress hairline at the very top ONLY while a page is loading
-        if (isLoading && pageProgress in 1..99 && !hasMainFrameError) {
-            LinearProgressIndicator(
-                progress = { pageProgress / 100f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .align(Alignment.TopCenter),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = Color.Transparent
-            )
-        }
-
-        // Crisp Play Store Black & White Fallback Overlay ONLY on connection failure
+        // Crisp Play Store Black & White Fallback Overlay ONLY on real network error
         AnimatedVisibility(
             visible = hasMainFrameError,
             enter = fadeIn(),
@@ -401,7 +399,7 @@ fun WebPortalScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = if (isOnline) {
-                                "Unable to load GHbuilder right now. You can retry or play offline games."
+                                "Unable to load GHbuilder right now. Please try again."
                             } else {
                                 "No internet connection detected. Play four built-in games while waiting."
                             },
