@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -33,6 +34,7 @@ class AppPreferences(private val context: Context) {
         private val KEY_BALLOON_BEST = intPreferencesKey("balloon_best_score")
         private val KEY_SNAKE_BEST = intPreferencesKey("snake_best_score")
         private val KEY_2048_BEST = intPreferencesKey("merge_2048_best_score")
+        private val KEY_DOWNLOAD_FOLDER_URI = stringPreferencesKey("download_folder_tree_uri")
     }
 
     val highScoresFlow: Flow<ArcadeHighScores> = context.dataStore.data.map { prefs ->
@@ -91,6 +93,20 @@ class AppPreferences(private val context: Context) {
         context.dataStore.edit { prefs ->
             val current = prefs[KEY_2048_BEST] ?: 0
             if (score > current) prefs[KEY_2048_BEST] = score
+        }
+    }
+
+    suspend fun getDownloadFolderUri(): String? {
+        return context.dataStore.data.first()[KEY_DOWNLOAD_FOLDER_URI]
+    }
+
+    suspend fun setDownloadFolderUri(uriString: String?) {
+        context.dataStore.edit { prefs ->
+            if (uriString.isNullOrBlank()) {
+                prefs.remove(KEY_DOWNLOAD_FOLDER_URI)
+            } else {
+                prefs[KEY_DOWNLOAD_FOLDER_URI] = uriString
+            }
         }
     }
 }

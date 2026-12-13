@@ -45,4 +45,18 @@ class ExampleRobolectricTest {
     assertEquals("ghbuilder.web.app", MainViewModel.ALLOWED_HOST)
     assertEquals("https://ghbuilder.web.app", MainViewModel.MAIN_WEBSITE_URL)
   }
+
+  @Test
+  fun `download folder uri persists and clears cleanly`() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val prefs = AppPreferences(context)
+
+    assertEquals(null, prefs.getDownloadFolderUri())
+    val customUri = "content://com.android.externalstorage.documents/tree/primary%3AGHDownloads"
+    prefs.setDownloadFolderUri(customUri)
+    assertEquals(customUri, prefs.getDownloadFolderUri())
+
+    prefs.setDownloadFolderUri(null)
+    assertEquals(null, prefs.getDownloadFolderUri())
+  }
 }

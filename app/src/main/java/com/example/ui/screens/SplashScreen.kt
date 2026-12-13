@@ -94,12 +94,13 @@ fun SplashScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding()
-            .padding(horizontal = 32.dp, vertical = 28.dp)
+            .padding(horizontal = 20.dp, vertical = 28.dp)
     ) {
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
-                .widthIn(max = 360.dp)
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
                 .alpha(contentAlpha.value),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -127,7 +128,11 @@ fun SplashScreen(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(6.dp))

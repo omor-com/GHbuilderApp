@@ -2,12 +2,10 @@ package com.example.ui.screens
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import android.os.Message
 import android.view.View
 import android.view.ViewGroup
@@ -62,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +77,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.data.AppPreferences
+import com.example.data.BlobDownloadBridge
+import com.example.data.PendingFolderSave
 import com.example.ui.viewmodel.MainViewModel
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -89,6 +91,8 @@ fun WebPortalScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
+    val appPreferences = remember(context) { AppPreferences(context) }
     val surfaceArgb = MaterialTheme.colorScheme.background.toArgb()
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -102,6 +106,68 @@ fun WebPortalScreen(
     ) { uris ->
         pendingFileCallback?.onReceiveValue(uris.toTypedArray())
         pendingFileCallback = null
+    }
+
+    val pendingFolderQueue = remember { ArrayDeque<PendingFolderSave>() }
+    var activeFolderPrompt by remember { mutableStateOf<PendingFolderSave?>(null) }
+    var blobBridgeRef by remember { mutableStateOf<BlobDownloadBridge?>(null) }
+    var launchNextFolderPromptRef by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        val current = activeFolderPrompt
+        activeFolderPrompt = null
+        val bridge = blobBridgeRef
+
+        if (current != null && bridge != null) {
+            if (treeUri != null) {
+                bridge.savePendingToChosenFolder(treeUri, current) {
+                    while (pendingFolderQueue.isNotEmpty()) {
+                        val next = pendingFolderQueue.removeFirst()
+                        bridge.savePendingToChosenFolder(treeUri, next) {}
+                    }
+                }
+            } else {
+                bridge.handleFolderPickerCancelled(current) {
+                    launchNextFolderPromptRef?.invoke()
+                }
+            }
+        }
+    }
+
+    launchNextFolderPromptRef = remember(folderPickerLauncher, blobBridgeRef) {
+        {
+            if (activeFolderPrompt == null && pendingFolderQueue.isNotEmpty()) {
+                val next = pendingFolderQueue.removeFirst()
+                activeFolderPrompt = next
+                try {
+                    Toast.makeText(
+                        context,
+                        "Select or create a folder to save ${next.fileName}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    folderPickerLauncher.launch(null)
+                } catch (_: Exception) {
+                    activeFolderPrompt = null
+                    blobBridgeRef?.handleFolderPickerCancelled(next) {
+                        launchNextFolderPromptRef?.invoke()
+                    }
+                }
+            }
+        }
+    }
+
+    val blobBridge = remember(context, coroutineScope, appPreferences) {
+        BlobDownloadBridge(
+            context = context,
+            scope = coroutineScope,
+            preferences = appPreferences,
+            onFolderSelectionNeeded = { pending ->
+                pendingFolderQueue.addLast(pending)
+                launchNextFolderPromptRef?.invoke()
+            }
+        ).also { blobBridgeRef = it }
     }
 
     var customVideoView by remember { mutableStateOf<View?>(null) }
@@ -153,6 +219,13 @@ fun WebPortalScreen(
             lifecycleOwner.lifecycle.removeObserver(observer)
             pendingFileCallback?.onReceiveValue(null)
             pendingFileCallback = null
+            activeFolderPrompt?.tempFile?.delete()
+            activeFolderPrompt = null
+            while (pendingFolderQueue.isNotEmpty()) {
+                pendingFolderQueue.removeFirst().tempFile.delete()
+            }
+            blobBridge.releaseAll()
+            webViewRef?.removeJavascriptInterface(BlobDownloadBridge.BRIDGE_NAME)
             webViewRef?.destroy()
             webViewRef = null
         }
@@ -206,15 +279,40 @@ fun WebPortalScreen(
                         mediaPlaybackRequiresUserGesture = false
                     }
 
+                    addJavascriptInterface(blobBridge, BlobDownloadBridge.BRIDGE_NAME)
+
                     setDownloadListener(
                         DownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
-                            handleDownload(
-                                context = ctx,
-                                url = url,
-                                userAgent = userAgent,
-                                contentDisposition = contentDisposition,
-                                mimetype = mimetype
-                            )
+                            when {
+                                url.startsWith("blob:", ignoreCase = true) -> {
+                                    val fallbackName = URLUtil.guessFileName(
+                                        url,
+                                        contentDisposition,
+                                        mimetype
+                                    )
+                                    val js = BlobDownloadBridge.buildBlobFetchJs(
+                                        blobUrl = url,
+                                        fallbackName = fallbackName,
+                                        mimeType = mimetype
+                                    )
+                                    currentWebView.evaluateJavascript(js, null)
+                                }
+                                url.startsWith("data:", ignoreCase = true) -> {
+                                    blobBridge.handleDataUriDownload(
+                                        dataUrl = url,
+                                        contentDisposition = contentDisposition,
+                                        mimeType = mimetype
+                                    )
+                                }
+                                else -> {
+                                    blobBridge.downloadHttpFile(
+                                        url = url,
+                                        userAgent = userAgent,
+                                        contentDisposition = contentDisposition,
+                                        mimeType = mimetype
+                                    )
+                                }
+                            }
                         }
                     )
 
@@ -224,7 +322,12 @@ fun WebPortalScreen(
                             request: WebResourceRequest?
                         ): Boolean {
                             val uri = request?.url ?: return false
-                            return routeUriWithDomainLock(ctx, uri)
+                            return routeUriOrDownload(
+                                context = ctx,
+                                uri = uri,
+                                webView = view ?: currentWebView,
+                                blobBridge = blobBridge
+                            )
                         }
 
                         override fun doUpdateVisitedHistory(
@@ -244,6 +347,7 @@ fun WebPortalScreen(
                             if (!url.isNullOrBlank()) {
                                 currentUrl = url
                             }
+                            view?.evaluateJavascript(BlobDownloadBridge.ANCHOR_HOOK_JS, null)
                             CookieManager.getInstance().flush()
                         }
 
@@ -254,7 +358,6 @@ fun WebPortalScreen(
                         ) {
                             if (request?.isForMainFrame != true) return
                             val code = error?.errorCode ?: return
-                            // Ignore transient aborted/cancelled navigations during fast link clicks
                             val isRealConnectionError = code == ERROR_HOST_LOOKUP ||
                                 code == ERROR_CONNECT ||
                                 code == ERROR_TIMEOUT ||
@@ -295,14 +398,17 @@ fun WebPortalScreen(
                             isUserGesture: Boolean,
                             resultMsg: Message?
                         ): Boolean {
-                            // Inspect hit test first to avoid spawning blank temp WebViews when possible
                             val hitExtra = view?.hitTestResult?.extra
                             if (!hitExtra.isNullOrBlank()) {
                                 val targetUri = Uri.parse(hitExtra)
-                                if (isAllowedDomain(targetUri)) {
+                                val handled = routeUriOrDownload(
+                                    context = ctx,
+                                    uri = targetUri,
+                                    webView = view,
+                                    blobBridge = blobBridge
+                                )
+                                if (!handled) {
                                     view.loadUrl(hitExtra)
-                                } else {
-                                    openExternalBrowser(ctx, targetUri)
                                 }
                                 return false
                             }
@@ -315,10 +421,14 @@ fun WebPortalScreen(
                                         req: WebResourceRequest?
                                     ): Boolean {
                                         val targetUri = req?.url ?: return true
-                                        if (isAllowedDomain(targetUri)) {
+                                        val handled = routeUriOrDownload(
+                                            context = ctx,
+                                            uri = targetUri,
+                                            webView = currentWebView,
+                                            blobBridge = blobBridge
+                                        )
+                                        if (!handled) {
                                             webViewRef?.loadUrl(targetUri.toString())
-                                        } else {
-                                            openExternalBrowser(ctx, targetUri)
                                         }
                                         destroy()
                                         return true
@@ -478,14 +588,79 @@ private fun isAllowedDomain(uri: Uri): Boolean {
     return (scheme == "https" || scheme == "http") && host == MainViewModel.ALLOWED_HOST
 }
 
-private fun routeUriWithDomainLock(context: Context, uri: Uri): Boolean {
+private fun isDirectDownloadUrl(uri: Uri): Boolean {
     val scheme = uri.scheme?.lowercase() ?: return false
-    if (scheme == "about" || scheme == "blob" || scheme == "data") {
+    if (scheme != "https" && scheme != "http") return false
+    val host = uri.host?.lowercase().orEmpty()
+    val path = uri.path?.lowercase().orEmpty()
+    val query = uri.query?.lowercase().orEmpty()
+
+    if (host == "objects.githubusercontent.com" ||
+        host == "release-assets.githubusercontent.com" ||
+        host == "codeload.github.com" ||
+        host == "uploads.github.com"
+    ) {
+        return true
+    }
+
+    if (host == "github.com" && (path.contains("/releases/download/") || path.contains("/actions/artifacts/"))) {
+        return true
+    }
+
+    if (query.contains("response-content-disposition=attachment")) {
+        return true
+    }
+
+    val downloadExtensions = listOf(".apk", ".aab", ".apks", ".xapk", ".zip", ".tar.gz", ".bin")
+    return downloadExtensions.any { path.endsWith(it) }
+}
+
+private fun routeUriOrDownload(
+    context: Context,
+    uri: Uri,
+    webView: WebView?,
+    blobBridge: BlobDownloadBridge
+): Boolean {
+    val scheme = uri.scheme?.lowercase() ?: return false
+    val urlStr = uri.toString()
+
+    if (scheme == "blob") {
+        val js = BlobDownloadBridge.buildBlobFetchJs(
+            blobUrl = urlStr,
+            fallbackName = "download",
+            mimeType = "application/octet-stream"
+        )
+        webView?.evaluateJavascript(js, null)
+        return true
+    }
+
+    if (scheme == "data") {
+        blobBridge.handleDataUriDownload(
+            dataUrl = urlStr,
+            contentDisposition = "",
+            mimeType = ""
+        )
+        return true
+    }
+
+    if (scheme == "about") {
         return false
     }
+
+    if (isDirectDownloadUrl(uri)) {
+        blobBridge.downloadHttpFile(
+            url = urlStr,
+            userAgent = webView?.settings?.userAgentString.orEmpty(),
+            contentDisposition = "",
+            mimeType = ""
+        )
+        return true
+    }
+
     if (isAllowedDomain(uri)) {
         return false
     }
+
     openExternalBrowser(context, uri)
     return true
 }
@@ -507,36 +682,5 @@ private fun openExternalBrowser(context: Context, uri: Uri) {
             "No app available to open this link",
             Toast.LENGTH_SHORT
         ).show()
-    }
-}
-
-private fun handleDownload(
-    context: Context,
-    url: String,
-    userAgent: String,
-    contentDisposition: String,
-    mimetype: String
-) {
-    val uri = Uri.parse(url)
-    if (!isAllowedDomain(uri)) {
-        openExternalBrowser(context, uri)
-        return
-    }
-    try {
-        val request = DownloadManager.Request(uri).apply {
-            setMimeType(mimetype)
-            addRequestHeader("User-Agent", userAgent)
-            setTitle(URLUtil.guessFileName(url, contentDisposition, mimetype))
-            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            setDestinationInExternalPublicDir(
-                Environment.DIRECTORY_DOWNLOADS,
-                URLUtil.guessFileName(url, contentDisposition, mimetype)
-            )
-        }
-        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        dm.enqueue(request)
-        Toast.makeText(context, "Downloading file…", Toast.LENGTH_SHORT).show()
-    } catch (_: Exception) {
-        openExternalBrowser(context, uri)
     }
 }
